@@ -1,0 +1,92 @@
+# =====================================================
+# DACON 스마트창고 공모전 — 업로드 제외 목록
+# 코드+문서 위주 업로드, 원본 데이터/캐시/대용량 산출물 제외
+# =====================================================
+
+# ----- macOS / IDE -----
+.DS_Store
+.val_tmp/
+.claude/
+.vscode/
+.idea/
+
+# ----- Python -----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# ----- 원본 데이터 (DACON 제공) -----
+open (1)/
+**/open (1)/
+*.csv.gz
+*train.csv
+*test.csv
+sample_submission.csv
+!_정리/제출CSV/**/*.csv
+!_정리/보고서_문서/**/*.csv
+
+# 대용량 데이터 파일
+*.npz
+*.npy
+*.parquet
+*.feather
+*.pkl
+*.pickle
+*.h5
+*.hdf5
+
+# 모델 가중치
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+
+# 압축 파일 (대용량)
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+!_제출_핵심/코드공유.zip
+
+# ----- 실험 산출물 / 로그 / 캐시 -----
+_정리/실험_작업폴더/
+_정리/submission_output_모음/
+_정리/캐시_빌드/
+_정리/로그/
+
+# _제출_핵심 하위 실험 산출물 / 임시 작업물
+_제출_핵심/submitted_scripts/submission_output_*/
+_제출_핵심/submitted_scripts/__pycache__/
+_제출_핵심/submitted_scripts/catboost_info/
+_제출_핵심/submitted_scripts/codex_work/
+_제출_핵심/submitted_scripts/phase0_output/
+_제출_핵심/submitted_scripts/open (1)/
+_제출_핵심/submitted_scripts/final_submissions/
+_제출_핵심/submitted_scripts/tmp_metric_check/
+_제출_핵심/submitted_scripts/train_layout_map.csv
+
+# 학습 중간 산출물 (OOF, layout map 등)
+**/oof_*.csv
+**/train_layout_map.csv
+
+# CatBoost / LightGBM / XGBoost 캐시
+catboost_info/
+*.cbm
+
+# ----- 부트로깅 / 임시 -----
+*.log
+*.tmp
+*.bak
+*.swp
+*~

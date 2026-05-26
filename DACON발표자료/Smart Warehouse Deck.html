@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>스마트 창고 출고 지연 예측 — 창동아레나</title>
+<style>
+  @font-face { font-family: "Jakarta"; src: url("fonts/PlusJakartaSans.ttf") format("truetype"); font-weight: 200 800; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Jakarta"; src: url("fonts/PlusJakartaSans-Italic.ttf") format("truetype"); font-weight: 200 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Mono"; src: url("fonts/SpaceMono-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Mono"; src: url("fonts/SpaceMono-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Mono"; src: url("fonts/SpaceMono-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Mono"; src: url("fonts/SpaceMono-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; font-display: swap; }
+
+  :root {
+    /* Brand palette */
+    --navy:   #0f1e3c;
+    --blue:   #1a56db;
+    --cyan:   #06b6d4;
+    --teal:   #0d9488;
+    --accent: #3b82f6;
+
+    /* Neutrals */
+    --ink:    #0f172a;
+    --ink-2:  #334155;
+    --muted:  #64748b;
+    --line:   #e2e8f0;
+    --line-2: #f1f5f9;
+    --paper:  #ffffff;
+    --paper-2:#f8fafc;
+
+    /* Semantic */
+    --hi-bg:  #eff6ff;
+    --hi-bdr: #3b82f6;
+  }
+
+  html, body { margin: 0; padding: 0; background: #0a0f1e; color: var(--ink); font-family: "Jakarta", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  deck-stage { background: #0a0f1e; }
+
+  /* ─── slide shell ─── */
+  section.slide {
+    width: 1920px; height: 1080px;
+    background: var(--paper);
+    color: var(--ink);
+    position: relative;
+    overflow: hidden;
+    font-family: "Jakarta", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display: grid;
+    grid-template-rows: 72px 1fr 60px;
+  }
+
+  /* ─── header / footer ─── */
+  .head {
+    padding: 0 72px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--navy);
+    font-family: "Mono", monospace; font-size: 13px; letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+  }
+  .head .l, .head .r { display: flex; gap: 20px; align-items: center; }
+  .head .accent-tag {
+    background: var(--blue); color: #fff; padding: 3px 10px;
+    font-size: 11px; letter-spacing: 0.12em;
+  }
+
+  .foot {
+    padding: 0 72px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 2px solid var(--line);
+    font-family: "Mono", monospace; font-size: 13px; letter-spacing: 0.04em;
+    color: var(--muted);
+    background: var(--paper-2);
+  }
+  .foot .l, .foot .r { display: flex; gap: 20px; align-items: center; }
+
+  /* ─── body ─── */
+  .body {
+    padding: 36px 72px 32px;
+    display: grid;
+    grid-template-rows: auto 2px 1fr;
+    row-gap: 22px;
+    min-height: 0;
+  }
+  .titleblock { display: flex; flex-direction: column; gap: 6px; }
+  .divider { background: linear-gradient(90deg, var(--blue) 0%, var(--cyan) 50%, transparent 100%); height: 2px; }
+  .main { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .main > .content { width: 100%; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  /* make direct stack/grid children expand to fill */
+  .main > .content > .stack { flex: 1; min-height: 0; }
+  .main > .content.stack { flex: 1; min-height: 0; }
+  .main > .content > .grid-2,
+  .main > .content > .grid-2-13,
+  .main > .content > .grid-2-31 { flex: 1; min-height: 0; align-items: stretch; }
+  /* grid children inside .content.stack grow to fill remaining height */
+  .main > .content.stack > .grid-2,
+  .main > .content.stack > .grid-2-13,
+  .main > .content.stack > .grid-2-31 { flex: 1; min-height: 0; align-items: stretch; }
+
+  /* ─── typography ─── */
+  .h1 {
+    font-family: "Jakarta", sans-serif; font-weight: 800;
+    font-size: 72px; line-height: 1.05; letter-spacing: -0.025em;
+    color: var(--navy); margin: 0;
+  }
+  .h2 {
+    font-family: "Jakarta", sans-serif; font-weight: 800;
+    font-size: 48px; line-height: 1.1; letter-spacing: -0.02em;
+    color: var(--navy); margin: 0;
+  }
+  .h3 {
+    font-family: "Jakarta", sans-serif; font-weight: 700;
+    font-size: 20px; letter-spacing: -0.01em; margin: 0;
+    color: var(--navy);
+  }
+  .eyebrow {
+    font-family: "Mono", monospace; font-size: 12px;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--blue); font-weight: 700;
+  }
+  .lead { font-size: 26px; line-height: 1.55; color: var(--ink-2); font-weight: 400; }
+  .body-text { font-size: 20px; line-height: 1.6; color: var(--ink-2); }
+  .small { font-size: 18px; line-height: 1.55; color: var(--ink-2); }
+  .mono { font-family: "Mono", monospace; }
+
+  ul.tight { margin: 0; padding-left: 22px; }
+  ul.tight li { margin: 9px 0; font-size: 20px; line-height: 1.55; color: var(--ink-2); }
+  ol.tight { margin: 0; padding-left: 24px; }
+  ol.tight li { margin: 9px 0; font-size: 20px; line-height: 1.55; color: var(--ink-2); }
+
+  .pill {
+    display: inline-block; border: 1.5px solid var(--blue); padding: 4px 14px;
+    border-radius: 999px; font-family: "Mono", monospace;
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--blue);
+  }
+  .pill-fill { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  /* ─── tables ─── */
+  table.t { width: 100%; border-collapse: collapse; font-size: 18px; }
+  table.t th {
+    text-align: left; padding: 12px 16px;
+    font-family: "Mono", monospace; font-weight: 700; font-size: 13px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: #fff; background: var(--navy);
+    border: none;
+  }
+  table.t td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t tr:hover td { background: var(--hi-bg); }
+  table.t tr:last-child td { border-bottom: 2px solid var(--navy); }
+
+  /* ─── code blocks ─── */
+  pre.code {
+    background: var(--navy); color: #e2e8f0;
+    font-family: "Mono", monospace; font-size: 15px; line-height: 1.6;
+    padding: 20px 24px; margin: 0; border-radius: 4px;
+    white-space: pre; overflow: hidden;
+    border-left: 3px solid var(--cyan);
+  }
+  pre.code.light {
+    background: var(--paper-2); color: var(--ink);
+    border-left: 3px solid var(--blue);
+  }
+
+  /* ─── callout ─── */
+  blockquote.q {
+    border-left: 4px solid var(--blue);
+    padding: 12px 20px; margin: 0;
+    font-size: 20px; line-height: 1.5; color: var(--navy);
+    background: var(--hi-bg);
+    border-radius: 0 4px 4px 0;
+  }
+
+  /* ─── cards ─── */
+  .card {
+    border: 1.5px solid var(--line); padding: 26px 28px;
+    background: #fff; border-radius: 6px;
+    transition: border-color .15s;
+  }
+  .card:hover { border-color: var(--accent); }
+
+  .card-dark {
+    border: 1.5px solid var(--navy); padding: 26px 28px;
+    background: var(--navy); color: var(--paper); border-radius: 6px;
+  }
+  .card-dark .h3 { color: #fff; }
+  .card-dark .small { color: #94a3b8; }
+  .card-dark .num { color: var(--cyan); }
+
+  .card-blue {
+    background: linear-gradient(135deg, var(--blue) 0%, #1e40af 100%);
+    padding: 20px 22px; border-radius: 6px; color: #fff;
+  }
+
+  /* ─── hibox (emphasis) ─── */
+  .hibox {
+    background: var(--navy); color: #e2e8f0;
+    padding: 16px 22px; font-size: 18px; line-height: 1.55;
+    border-radius: 4px; border-left: 4px solid var(--cyan);
+  }
+  .hibox .mono { color: var(--cyan); }
+
+  /* ─── misc ─── */
+  .num {
+    font-family: "Mono", monospace; font-weight: 700;
+    font-size: 11px; letter-spacing: 0.12em;
+    color: var(--blue); text-transform: uppercase;
+  }
+  .scaps {
+    font-family: "Mono", monospace; font-size: 11px;
+    letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+  }
+
+  /* ─── TOC ─── */
+  .toc-row {
+    display: grid; grid-template-columns: 70px 1fr auto;
+    align-items: center; padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .toc-row:last-child { border-bottom: 2px solid var(--navy); }
+  .toc-row .n {
+    font-family: "Mono", monospace; font-size: 26px; font-weight: 700;
+    color: var(--blue);
+  }
+  .toc-row .t { font-size: 26px; font-weight: 600; color: var(--navy); }
+  .toc-row .pg { font-family: "Mono", monospace; font-size: 16px; color: var(--muted); }
+
+  /* ─── lb chart ─── */
+  .lb-chart {
+    font-family: "Mono", monospace; font-size: 12px;
+    line-height: 1.5; white-space: pre; color: var(--ink);
+  }
+
+  /* ─── utilities ─── */
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; }
+  .between { display: flex; justify-content: space-between; align-items: baseline; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+  .grid-2-13 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: start; }
+  .grid-2-31 { display: grid; grid-template-columns: 1fr 1.3fr; gap: 28px; align-items: start; }
+
+  /* ─── cover specifics ─── */
+  .cover-title {
+    font-family: "Jakarta", sans-serif; font-weight: 800;
+    font-size: 110px; line-height: 0.97; letter-spacing: -0.03em;
+    color: var(--navy);
+  }
+  .cover-title .small-line {
+    display: block; font-size: 22px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--blue);
+    margin-bottom: 18px; font-weight: 600;
+    font-family: "Mono", monospace;
+  }
+
+  /* ─── crosshair ─── */
+  .crosshair { position: absolute; width: 14px; height: 14px; opacity: .3; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: var(--navy); }
+  .crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); }
+  .crosshair::after { top: 50%; left: 0; right: 0; height: 1px; transform: translateY(-50%); }
+
+  /* ─── accent stripe (section divider slides) ─── */
+  .stripe-top {
+    position: absolute; top: 0; left: 0; right: 0; height: 6px;
+    background: linear-gradient(90deg, var(--blue), var(--cyan), var(--teal));
+  }
+</style>
+</head>
+<body>
+
+<deck-stage width="1920" height="1080">
+
+<!-- ===== SLIDE 1 — 표지 ===== -->
+<section class="slide" data-screen-label="01 표지" style="grid-template-rows: 1fr; background: var(--paper);">
+  <div class="stripe-top"></div>
+
+  <!-- dot grid bg -->
+  <div style="position:absolute; inset:0; background-image: radial-gradient(rgba(26,86,219,0.08) 1px, transparent 1px); background-size: 32px 32px; pointer-events:none;"></div>
+
+  <!-- navy side panel -->
+  <div style="position:absolute; right:0; top:0; bottom:0; width:520px; background:var(--navy); display:flex; flex-direction:column; justify-content:center; align-items:center; padding:60px 48px; box-sizing:border-box;">
+    <div style="text-align:center;">
+      <div class="scaps" style="color:var(--cyan); font-size:12px; letter-spacing:.2em; margin-bottom:16px;">FINAL PUBLIC LB</div>
+      <div style="font-family:'Mono',monospace; font-weight:700; font-size:100px; line-height:1; color:#fff;">9.748</div>
+      <div style="font-family:'Mono',monospace; font-size:22px; color:var(--cyan); margin-top:6px;">79</div>
+      <div style="margin-top:24px; font-family:'Mono',monospace; font-size:16px; color:#64748b;">→ 11위 / DACON 2026</div>
+    </div>
+
+    <div style="margin-top:56px; text-align:center; border-top:1px solid rgba(255,255,255,.12); padding-top:32px; width:100%;">
+      <div class="scaps" style="color:#64748b; font-size:11px; letter-spacing:.2em; margin-bottom:10px;">Team</div>
+      <div style="font-family:'Jakarta',sans-serif; font-weight:800; font-size:32px; color:#fff; letter-spacing:-.01em;">창동아레나</div>
+      <div style="margin-top:8px; font-size:16px; color:#94a3b8;">김희태 · 신성훈 · 안태현 · 지태현</div>
+    </div>
+  </div>
+
+  <!-- main area -->
+  <div style="position:absolute; left:0; top:0; bottom:0; right:520px; padding:80px 80px 80px 88px; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="font-family:'Mono',monospace; font-size:13px; letter-spacing:.08em; color:var(--muted); text-transform:uppercase;">DACON · Smart Warehouse</div>
+      <div style="font-family:'Mono',monospace; font-size:13px; letter-spacing:.06em; color:var(--muted); text-transform:uppercase;">창동아레나 / Team Chang-dong Arena</div>
+    </div>
+
+    <div>
+      <div class="eyebrow" style="margin-bottom:20px; font-size:14px;">출고 지연 예측 AI 경진대회 — 발표 자료</div>
+      <div class="cover-title">
+        <span class="small-line">Smart Warehouse · Outbound Delay Forecast</span>
+        스마트 창고<br/>출고 지연<br/>예측<span style="color:var(--blue);">.</span>
+      </div>
+      <div style="margin-top:32px; font-size:24px; line-height:1.5; max-width:900px; color:var(--muted); font-style:italic; font-weight:400;">
+        시퀀스 다양성 앙상블 × 메타 스태킹 × 정직한 검증
+      </div>
+    </div>
+
+    <div>
+      <div class="crosshair" style="position:relative; display:inline-block;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 2 — 목차 ===== -->
+<section class="slide" data-screen-label="02 목차">
+  <div class="head">
+    <div class="l"><span>02 — 목차 / Table of Contents</span></div>
+    <div class="r"><span>창동아레나</span></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Index</div>
+      <h1 class="h1">목차<span style="color:var(--blue);">.</span></h1>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content grid-2-31">
+        <div>
+          <div class="lead" style="max-width:500px; font-weight:600; color:var(--navy);">
+            인사이트 → 방향성 → 단일 파이프라인
+          </div>
+          <div class="body-text" style="margin-top:14px; color:var(--muted);">
+            각 단계가 어떤 인사이트의 산물인지 보여주는 흐름.
+          </div>
+          <div class="card-blue" style="margin-top:28px;">
+            <div class="scaps" style="color:rgba(255,255,255,.6); margin-bottom:8px;">제출 파일</div>
+            <div style="font-family:'Mono',monospace; font-weight:700; font-size:18px; color:#fff;">pipeline3.py</div>
+            <div style="font-size:15px; color:rgba(255,255,255,.7); margin-top:6px;">python3 pipeline3.py → output/v1320_FINAL_clipped.csv</div>
+          </div>
+        </div>
+        <div>
+          <div class="toc-row"><span class="n">01</span><span class="t">문제 정의 &amp; 데이터</span><span class="pg">P. 03</span></div>
+          <div class="toc-row"><span class="n">02</span><span class="t">핵심 인사이트 (4가지)</span><span class="pg">P. 04 — 07</span></div>
+          <div class="toc-row"><span class="n">03</span><span class="t">솔루션 설계 방향성</span><span class="pg">P. 08</span></div>
+          <div class="toc-row"><span class="n">04</span><span class="t">pipeline3.py 전체 흐름</span><span class="pg">P. 09</span></div>
+          <div class="toc-row"><span class="n">05</span><span class="t">Step별 핵심 구성요소</span><span class="pg">P. 10 — 13</span></div>
+          <div class="toc-row"><span class="n">06</span><span class="t">정직한 검증 + LB 단조 진보</span><span class="pg">P. 14</span></div>
+          <div class="toc-row"><span class="n">07</span><span class="t">Step 단계별 기여도 (Ablation)</span><span class="pg">P. 15</span></div>
+          <div class="toc-row"><span class="n">08</span><span class="t">결과 &amp; 재현 환경</span><span class="pg">P. 16</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>창동아레나 · 김희태 · 신성훈 · 안태현 · 지태현</span></div>
+    <div class="r"><span class="mono">02 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 3 — 문제 정의 & 데이터 ===== -->
+<section class="slide" data-screen-label="03 문제 정의 & 데이터">
+  <div class="head">
+    <div class="l"><span>03 — 문제 정의 &amp; 데이터</span></div>
+    <div class="r"><div class="accent-tag">Section 01</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="between">
+        <div>
+          <div class="eyebrow">Problem &amp; Data</div>
+          <h2 class="h2">문제 정의 &amp; 데이터</h2>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:24px;">
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; flex:1; min-height:0; align-items:stretch;">
+          <div class="card" style="border-color:var(--blue); border-left:4px solid var(--blue); padding:16px 20px;">
+            <div class="num" style="margin-bottom:6px;">과제</div>
+            <div class="body-text" style="font-size:17px;">향후 <b>30분 평균 출고 지연시간(분)</b> 예측<br/><span class="mono" style="font-size:15px; color:var(--muted);">회귀 / MAE</span></div>
+          </div>
+          <div class="card" style="border-left:4px solid var(--cyan); padding:16px 20px;">
+            <div class="num" style="margin-bottom:6px;">Target 분포</div>
+            <div class="body-text" style="font-size:17px;">right-skewed long-tail<br/><span class="mono" style="font-size:15px; color:var(--muted);">zero 2.7% / max 715</span></div>
+          </div>
+        </div>
+
+        <table class="t">
+          <thead><tr><th>파일</th><th>규모</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">train.csv</td><td>250 layouts × 1,000 scenarios = <b>250k</b></td><td>25-step 시계열</td></tr>
+            <tr><td class="mono">test.csv</td><td>100 layouts × 500 scenarios = <b>50k</b></td><td>layout 60% overlap + 40% disjoint</td></tr>
+            <tr><td class="mono">layout_info.csv</td><td>250 rows × 11 cols</td><td>정적 메타 (아일러 폭, 충전기 수 등)</td></tr>
+            <tr><td class="mono">sample_submission.csv</td><td>—</td><td>제출 포맷</td></tr>
+          </tbody>
+        </table>
+
+        <div class="hibox" style="font-size:20px;">
+          <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:12px; letter-spacing:.15em; text-transform:uppercase; margin-right:12px;">핵심</span>
+          test의 <span class="mono" style="font-weight:700; color:var(--cyan);">40%</span>는 train에 없는 layout
+          → <b style="color:#fff;">외삽(extrapolation)이 본질</b>인 문제
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>창동아레나</span></div>
+    <div class="r"><span class="mono">03 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 4 — 인사이트 ① ===== -->
+<section class="slide" data-screen-label="04 인사이트 ① 데이터 구조">
+  <div class="head">
+    <div class="l"><span>04 — 인사이트 ①</span></div>
+    <div class="r"><div class="accent-tag">핵심 인사이트 1 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="between">
+        <div>
+          <div class="eyebrow">Insight 01</div>
+          <h2 class="h2">데이터 자체가 평가를 정의한다.</h2>
+        </div>
+        <div class="pill pill-fill">4-PART INFOGRAPHIC</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:16px;">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap:16px; flex:1; min-height:0;">
+          <div class="card" style="border-top:3px solid var(--blue);">
+            <div class="between" style="align-items:flex-start;">
+              <div class="num">① LAYOUT OVERLAP 60 / 40</div>
+              <div style="font-family:'Mono',monospace; font-weight:700; font-size:32px; color:var(--blue);">0.6 + 0.4</div>
+            </div>
+            <div class="body-text" style="margin-top:14px;">
+              <span class="mono">LB ≈ 0.6 × overlap + 0.4 × disjoint</span><br/>
+              → <b>disjoint 일반화가 절반 영향력</b>
+            </div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--cyan);">
+            <div class="between" style="align-items:flex-start;">
+              <div class="num">② Y 분포 극단적 LONG-TAIL</div>
+              <div style="font-family:'Mono',monospace; font-weight:700; font-size:32px; color:var(--cyan);">5.1% → 1.4</div>
+            </div>
+            <div class="body-text" style="margin-top:14px;">
+              high-y(<span class="mono">≥60</span>)는 <b>5.1%</b>인데 <b>MAE의 1.4를 점유</b>
+            </div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--teal);">
+            <div class="between" style="align-items:flex-start;">
+              <div class="num">③ LAYOUT 간 6배 격차</div>
+              <div style="font-family:'Mono',monospace; font-weight:700; font-size:32px; color:var(--teal);">7.2 ↔ 47.0</div>
+            </div>
+            <div class="body-text" style="margin-top:14px;">
+              <span class="mono">y_mean 7.2 ~ 47.0</span><br/>→ <b>GroupKFold(layout_id)</b> 필수
+            </div>
+          </div>
+          <div class="card" style="border-top:3px solid #f59e0b;">
+            <div class="between" style="align-items:flex-start;">
+              <div class="num">④ COVARIATE SHIFT 큼</div>
+              <div style="font-family:'Mono',monospace; font-weight:700; font-size:32px; color:#f59e0b;">acc≈0.987</div>
+            </div>
+            <div class="body-text" style="margin-top:14px;">
+              adversarial validation accuracy <span class="mono">≈ 0.987</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hibox">
+          <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; margin-right:12px;">메시지</span>
+          이 4가지가 <span class="mono" style="font-weight:700; color:var(--cyan);">pipeline3.py</span>의 모든 설계 결정을 지배한다.
+          <span style="color:#64748b; margin-left:16px;">→</span>
+          <span class="mono" style="color:#94a3b8;"> Build 16. eda_train_p_test_score</span>,
+          <span class="mono" style="color:#94a3b8;"> GroupKFold(n_splits=5, group=layout_id)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>인사이트 ①</span></div>
+    <div class="r"><span class="mono">04 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 5 — 인사이트 ② ===== -->
+<section class="slide" data-screen-label="05 인사이트 ② 단일 모델의 한계">
+  <div class="head">
+    <div class="l"><span>05 — 인사이트 ②</span></div>
+    <div class="r"><div class="accent-tag">핵심 인사이트 2 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Insight 02</div>
+      <h2 class="h2">어떤 단일 통로도 본질적 한계에 부딪힌다.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:22px;">
+        <div class="grid-2">
+          <div class="card" style="border-top:3px solid var(--blue);">
+            <div class="h3">시도한 단일 paradigm</div>
+            <ul class="tight" style="margin-top:12px;">
+              <li><b>Tree계</b>: LightGBM, XGBoost, CatBoost</li>
+              <li><b>시퀀스</b>: LSTM, Transformer, <b>Conformer</b></li>
+              <li><b>AR / temporal</b> feature</li>
+              <li><b>target 변환</b>: log, Tweedie, quantile</li>
+            </ul>
+          </div>
+          <div class="card" style="border-top:3px solid #ef4444;">
+            <div class="h3">공통 관찰</div>
+            <ul class="tight" style="margin-top:12px;">
+              <li>단일 모델은 <span class="mono" style="color:var(--blue);">OOF MAE 8.4</span> 부근에서 <b>포화</b></li>
+              <li>모델 간 <span class="mono" style="color:var(--blue);">corr 0.99+</span> → 단순 평균 무의미</li>
+              <li><b>bias 패턴이 다른</b> 모델만 보완 효과</li>
+            </ul>
+          </div>
+        </div>
+
+        <blockquote class="q" style="font-size:26px; line-height:1.45;">
+          <span class="num" style="margin-right:12px;">결론</span>
+          단일 모델 다듬기 &nbsp;<span style="color:var(--muted);">&lt;</span>&nbsp;
+          <span class="mono" style="font-weight:700; color:var(--blue);">서로 다른 통로의 신호를 적정 비율로 혼합</span>
+        </blockquote>
+
+        <div class="hibox">
+          <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; margin-right:12px;">→ pipeline 반영</span>
+          <b style="color:#fff;">Step 1</b>에서 <b style="color:#fff;">6개 이질적 시퀀스 모델</b> 동시 학습.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>인사이트 ②</span></div>
+    <div class="r"><span class="mono">05 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 6 — 인사이트 ③ ===== -->
+<section class="slide" data-screen-label="06 인사이트 ③ 검증 ≠ LB">
+  <div class="head">
+    <div class="l"><span>06 — 인사이트 ③</span></div>
+    <div class="r"><div class="accent-tag">핵심 인사이트 3 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Insight 03</div>
+      <h2 class="h2">OOF 게이트를 모두 통과해도 LB는 회귀할 수 있다.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:22px;">
+        <div class="grid-2-13">
+          <table class="t">
+            <thead><tr><th>게이트</th><th style="width:110px;">통과</th><th>LB 결과</th></tr></thead>
+            <tbody>
+              <tr><td>OOF 전체 MAE ↓</td><td style="font-size:18px;"><b>✅</b></td><td>—</td></tr>
+              <tr><td>top30% 어려운 sample MAE ↓</td><td style="font-size:18px;"><b>✅</b></td><td>—</td></tr>
+              <tr><td>disjoint <span class="mono">mock_lb</span> ↓</td><td style="font-size:18px;"><b>✅</b></td><td>—</td></tr>
+              <tr><td><span class="mono">corr</span> 다양성 &lt; 0.97</td><td style="font-size:18px;"><b>✅</b></td><td>—</td></tr>
+              <tr style="background:var(--navy); color:#fff;">
+                <td><b style="color:#fff;">실제 LB</b></td>
+                <td>—</td>
+                <td><b style="color:#f87171;">회귀 ❌</b></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div>
+            <div class="h3" style="margin-bottom:12px;">원인</div>
+            <ul class="tight">
+              <li><b>30+ base mega-stack</b> → 자유도 폭주</li>
+              <li>단일 분포(<span class="mono">stress</span>) 과적합</li>
+              <li>사후 <span class="mono">clip</span> / tail correction은 분포 가정에 민감</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="hibox">
+          <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; margin-right:12px;">→ pipeline 반영</span>
+          <b style="color:#fff;">Step 8</b> greedy forward selection은
+          <span class="mono" style="font-weight:700; color:var(--cyan);">top30 metric 기준 단조 개선시에만 채택</span>,
+          mega-stack 경로 차단.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>인사이트 ③</span></div>
+    <div class="r"><span class="mono">06 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 7 — 인사이트 ④ ===== -->
+<section class="slide" data-screen-label="07 인사이트 ④ 다른 통로">
+  <div class="head">
+    <div class="l"><span>07 — 인사이트 ④ · "다른 통로"의 정의</span></div>
+    <div class="r"><div class="accent-tag">핵심 인사이트 4 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Insight 04</div>
+      <h2 class="h2">"다른 통로"의 정의.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content grid-2-31">
+        <div class="card" style="border-top:3px solid var(--blue);">
+          <div class="h3">Sweet spot 조건 (3축 AND)</div>
+          <ol class="tight" style="margin-top:14px;">
+            <li>단독 OOF가 약하지 않을 것 (<span class="mono" style="color:var(--blue);">top30 &lt; 9.0</span>)</li>
+            <li>기존 best와 <span class="mono" style="color:var(--blue);">corr <b>0.92~0.97</b></span></li>
+            <li>high-y 구간 <b>bias 부호 다름</b> / 크기 작음</li>
+          </ol>
+        </div>
+
+        <div>
+          <div class="h3" style="margin-bottom:12px;"><span class="mono">pipeline3.py</span>가 확보한 실효 통로</div>
+          <table class="t">
+            <thead><tr><th>통로 (Step)</th><th>차별 포인트</th></tr></thead>
+            <tbody>
+              <tr><td><span class="mono">Conformer</span> (Step 1, v46)</td><td>Conv 국소 5-step + Attention 전역</td></tr>
+              <tr><td><span class="mono">Stacked Trans+LSTM</span> (Step 1, v27)</td><td>깊은 시퀀스 메모리</td></tr>
+              <tr><td><span class="mono">Transformer</span> (Step 1, v19)</td><td>self-attention</td></tr>
+              <tr><td><b><span class="mono">Tweedie + temporal</span></b> (Step 1, v314)</td><td>shift_hour×archetype, log 천장 회피</td></tr>
+              <tr><td><span class="mono">Transformer-scen</span> (Step 1, v321)</td><td>scenario 컨텍스트</td></tr>
+              <tr><td><span class="mono">AR LGB</span> (Step 1, v328)</td><td>step feature + autoregressive</td></tr>
+              <tr><td><span class="mono">Forward feature LGB</span> (Step 5)</td><td>layout 정적 특성</td></tr>
+              <tr><td><b><span class="mono">Quantile (q5/q6/q7)</span></b> (Step 7, v1260)</td><td>tail bias 완화</td></tr>
+              <tr><td><span class="mono">Diverse LGB</span> (Step 6, v1230)</td><td>objective/seed/depth 다양화</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>인사이트 ④</span></div>
+    <div class="r"><span class="mono">07 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 8 — 솔루션 설계 방향성 ===== -->
+<section class="slide" data-screen-label="08 솔루션 설계 방향성">
+  <div class="head">
+    <div class="l"><span>08 — 솔루션 설계 방향성</span></div>
+    <div class="r"><div class="accent-tag">Section 03</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Solution Direction</div>
+      <h2 class="h2">인사이트 4가지를 단일 파이프라인으로 압축.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:22px;">
+        <pre class="code light" style="font-size:20px; line-height:1.75; padding:24px 32px;">인사이트 ①  →  GroupKFold(layout_id) + adversarial p_test EDA
+인사이트 ②  →  Step 1 다양한 6 base + Step 5~7 LGB 변형 풀
+인사이트 ③  →  Step 8 그리디 forward, top30 단조 개선만 채택
+인사이트 ④  →  Step 4 layout anchor (정적 메타로 외삽 보정)</pre>
+
+        <blockquote class="q" style="font-size:26px; line-height:1.45;">
+          <span class="num" style="margin-right:10px;">한 줄 결론</span>
+          <span class="mono" style="font-weight:700; color:var(--navy);">pipeline3.py</span>는
+          <b>다양성 → 보강 → 조합 → 보정</b>의 4-phase를 단일 실행에 담아 LB
+          <span class="mono" style="font-weight:700; color:var(--blue);">9.748</span>을 재현한다.
+        </blockquote>
+
+        <div style="display:grid; grid-template-columns: repeat(4,1fr); gap:14px; flex:1; min-height:0; align-items:stretch;">
+          <div class="card-dark" style="border-top:3px solid var(--blue); text-align:center; padding:20px 16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+            <div style="font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; color:var(--cyan); text-transform:uppercase;">Phase 1</div>
+            <div class="h3" style="color:#fff; font-size:26px;">다양성</div>
+            <div style="font-size:15px; color:#64748b;">Step 1·2</div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--cyan); text-align:center; padding:20px 16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+            <div style="font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; color:var(--muted); text-transform:uppercase;">Phase 2</div>
+            <div class="h3" style="font-size:26px;">보강</div>
+            <div style="font-size:15px; color:var(--muted);">Step 3</div>
+          </div>
+          <div class="card-dark" style="border-top:3px solid var(--teal); text-align:center; padding:20px 16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+            <div style="font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; color:var(--cyan); text-transform:uppercase;">Phase 3</div>
+            <div class="h3" style="color:#fff; font-size:26px;">조합</div>
+            <div style="font-size:15px; color:#64748b;">Step 8</div>
+          </div>
+          <div class="card" style="border-top:3px solid #f59e0b; text-align:center; padding:20px 16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;">
+            <div style="font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; color:var(--muted); text-transform:uppercase;">Phase 4</div>
+            <div class="h3" style="font-size:26px;">보정</div>
+            <div style="font-size:15px; color:var(--muted);">Step 4</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>설계 방향성</span></div>
+    <div class="r"><span class="mono">08 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 9 — pipeline3.py 전체 흐름 ===== -->
+<section class="slide" data-screen-label="09 pipeline3.py 전체 흐름">
+  <div class="head">
+    <div class="l"><span>09 — <span class="mono">pipeline3.py</span> 전체 흐름</span></div>
+    <div class="r"><span>한 장 다이어그램</span></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Pipeline Diagram</div>
+      <h2 class="h2"><span class="mono">pipeline3.py</span> 전체 흐름.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 280px 1fr; gap:28px; align-items:center;">
+        <div class="stack" style="gap:14px;">
+          <div class="body-text" style="font-size:16px; color:var(--muted);">
+            실제 <span class="mono">main</span> 블록 구조 그대로.<br/>
+            입력 4 csv → 출력 <span class="mono">v1320</span> 까지.
+          </div>
+          <div class="card-dark">
+            <div class="num" style="color:var(--cyan);">Final Output</div>
+            <div class="mono" style="font-weight:700; font-size:15px; margin-top:6px; color:#e2e8f0;">output/<br/>v1320_FINAL_clipped.csv</div>
+            <div style="margin-top:12px; font-family:'Mono',monospace; font-size:32px; font-weight:700; color:#fff;">LB 9.748</div>
+          </div>
+          <div class="card" style="border-left:3px solid var(--blue);">
+            <div class="num">실행 명령</div>
+            <div class="mono" style="font-size:14px; margin-top:4px; color:var(--navy);">python3 pipeline3.py</div>
+          </div>
+        </div>
+
+        <pre style="margin:0; white-space:pre; background:var(--paper-2); padding:24px 28px; border-radius:6px; color:var(--ink); font-family:'Mono',monospace; font-size:12px; line-height:1.55; overflow:hidden; border-left:3px solid var(--blue);">[입력] data/train.csv · test.csv · layout_info.csv · sample_submission.csv
+                              │
+   ┌──────────────────────────┴──────────────────────────┐
+   │ Step 0. 데이터셋 빌드 (Build 1~16)                     │
+   │   1) cleaning  2) feature v1  3~10) v2a→v14 (93 col)  │
+   │   11~13) seq_v3 / v8 / v10 (N, 25, 31~56)             │
+   │   14~16) EDA: pressure · nearest · p_test             │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 1. Base 6 시퀀스 모델                            │
+   │   v46 Conformer · v27 Stacked · v19 Transformer       │
+   │   v314 Tweedie · v321 Trans-scen · v328 AR            │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 2. v381 = 6 base NNLS 가중 평균                  │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 3. 회귀/메타 변형                                │
+   │   v408(ETR+LGB) → v407(residual) · v730 · v740 · v770 │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 4. v999 anchor calibration                       │
+   │   factor = 1 + 0.1·(RF(layout_info)/pred_lay − 1)     │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 5~7. LGB 변형 풀                                 │
+   │   v1150·v1180·v1200 (forward) · v1230 (diverse)       │
+   │   v1240·v1260·v1270·v1300 (residual·quantile·sqrt)    │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+   ┌─────────────────────────────────────────────────────┐
+   │ Step 8. v1320 Greedy Forward Combo Search             │
+   │   Linear NNLS + LGB Meta → best blend (top30 단조)    │
+   └──────────────────────────┬──────────────────────────┘
+                              ▼
+[출력] output/v1320_FINAL_clipped.csv  (LB 9.74879)</pre>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>전체 흐름</span></div>
+    <div class="r"><span class="mono">09 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 10 — Step 0 ===== -->
+<section class="slide" data-screen-label="10 Step 0 데이터셋 빌드">
+  <div class="head">
+    <div class="l"><span>10 — Step 0 · 데이터셋 빌드 (Build 1~16)</span></div>
+    <div class="r"><div class="accent-tag">Section 05 · 1 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="between">
+        <div>
+          <div class="eyebrow">Step 0</div>
+          <h2 class="h2">raw 4 csv → 모델 입력 산출물 + EDA 테이블.</h2>
+        </div>
+        <div class="pill">BUILD 01 — 16</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1.7fr 1fr; gap:28px; align-items:stretch; flex:1; min-height:0;">
+        <table class="t">
+          <thead><tr><th style="width:70px;">Build</th><th>산출물</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><b>1</b></td><td class="mono">train_cleaned.csv</td><td>결측 그룹별 처리, 물리 범위 clip</td></tr>
+            <tr><td><b>2</b></td><td class="mono">v1/df_featured.csv (163 col)</td><td>드롭 / 이진화 / 파생 / PCA / lag·rolling</td></tr>
+            <tr><td><b>3~6</b></td><td class="mono">v2a → v2b_alpha → v7b (47 col)</td><td>핵심 select + timeslot + delta + 주문 mix</td></tr>
+            <tr><td><b>7~8</b></td><td class="mono">v8a (62) → v9_lag_diff (73)</td><td>용량/혼잡 mix + 핵심 5변수 lag1/diff1</td></tr>
+            <tr><td><b>9~10</b></td><td class="mono">v11_action_stages → v14 (93 col)</td><td>onset/rolling_prev + 물리 + flow + cold-chain</td></tr>
+            <tr><td><b>11~13</b></td><td class="mono">seq_v3 / seq_v8 / seq_v10</td><td>(N_sc, 25, 31/51/56) 시퀀스 텐서</td></tr>
+            <tr><td><b>14</b></td><td class="mono">layout_pressure_scores.csv</td><td>layout별 압력 점수 (300 × 36)</td></tr>
+            <tr><td><b>15</b></td><td class="mono">test_only_layout_nearest_train.csv</td><td>disjoint layout z-distance 최근접</td></tr>
+            <tr><td><b>16</b></td><td class="mono"><b>eda_train_p_test_score.csv</b></td><td><b>Adversarial validation p_test</b></td></tr>
+          </tbody>
+        </table>
+
+        <div class="card-dark">
+          <div class="num" style="color:var(--cyan);">왜 단계적 누적?</div>
+          <div class="body-text" style="color:#e2e8f0; margin-top:12px; font-size:18px; line-height:1.6;">
+            각 단계의 feature는<br/><b style="color:#fff;">후속 모델의 다른 통로에 입력</b>
+          </div>
+          <blockquote style="border-left:3px solid var(--cyan); padding:10px 16px; margin:16px 0 0; background:rgba(6,182,212,.1); border-radius:0 4px 4px 0;">
+            <span class="mono" style="font-weight:700; color:var(--cyan);">Step 1·5·6·7</span>
+            <span style="color:#94a3b8; font-size:16px;">이 서로 다른 표현을 본다</span>
+          </blockquote>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>Step 0</span></div>
+    <div class="r"><span class="mono">10 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 11 — Step 1~3 ===== -->
+<section class="slide" data-screen-label="11 Step 1~3 다양성 + 메타">
+  <div class="head">
+    <div class="l"><span>11 — Step 1~3 · 다양성 확보 + 메타 보강</span></div>
+    <div class="r"><div class="accent-tag">Section 05 · 2 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Step 1 — 3</div>
+      <h2 class="h2">다양성 확보 + 메타 보강.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1.35fr 1fr; gap:28px; align-items:stretch; flex:1; min-height:0;">
+        <div>
+          <div class="h3" style="margin-bottom:12px;">Step 1 — Base 6 시퀀스 모델 (다른 시각)</div>
+          <table class="t">
+            <thead><tr><th>모델</th><th>핵심</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">v46 Conformer</td><td>Conv(국소 5-step) + Attention(전역) hybrid</td></tr>
+              <tr><td class="mono">v27 Stacked Trans+LSTM</td><td>깊은 시퀀스 메모리</td></tr>
+              <tr><td class="mono">v19 Transformer</td><td>scenario self-attention</td></tr>
+              <tr><td class="mono">v314 Tweedie + temporal</td><td>비대칭 분포 + shift_hour 상호작용</td></tr>
+              <tr><td class="mono">v321 Transformer-scen</td><td>시나리오 컨텍스트</td></tr>
+              <tr><td class="mono">v328 AR LGB</td><td>step feature + autoregressive 잔차</td></tr>
+            </tbody>
+          </table>
+
+          <div class="hibox" style="margin-top:16px; font-size:17px;">
+            <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; margin-right:10px;">Step 2</span>
+            <span class="mono" style="font-weight:700; color:var(--cyan);">v381</span> NNLS:
+            Conformer <span class="mono">0.28</span>, Tweedie <span class="mono">0.27</span>,
+            AR <span class="mono">0.22</span> (음수 금지)
+          </div>
+        </div>
+
+        <div>
+          <div class="h3" style="margin-bottom:12px;">Step 3 — 회귀/메타 변형</div>
+
+          <div class="card" style="border-left:3px solid var(--blue); margin-bottom:10px;">
+            <div class="between"><div class="num">v408</div><div class="mono" style="font-size:11px; color:var(--muted);">ENTRY</div></div>
+            <div class="body-text" style="margin-top:6px; font-size:16px;">
+              <b>ExtraTrees + LGB no-drop</b> → v730/740/770 입력
+            </div>
+          </div>
+
+          <div class="card" style="border-left:3px solid var(--teal); margin-bottom:10px;">
+            <div class="between"><div class="num">v407</div><div class="mono" style="font-size:11px; color:var(--muted);">RESIDUAL</div></div>
+            <div class="body-text" style="margin-top:6px; font-size:16px;"><b>v381 잔차 LGB</b></div>
+          </div>
+
+          <div class="card-dark">
+            <div class="between">
+              <div class="num" style="color:var(--cyan);">v730 / v740 / v770</div>
+              <div class="mono" style="font-size:11px; color:#64748b;">META STACK</div>
+            </div>
+            <div class="small" style="margin-top:8px; color:#94a3b8; font-size:15px;">
+              Meta Residual · Stack Meta · <b style="color:#fff;">Adversarial-weighted</b><br/>
+              → discriminator score를 sample weight로<br/>
+              → <b style="color:var(--cyan);">disjoint 일반화 강화</b>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>Step 1 — 3</span></div>
+    <div class="r"><span class="mono">11 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 12 — Step 4~7 ===== -->
+<section class="slide" data-screen-label="12 Step 4~7 보정 + LGB 풀">
+  <div class="head">
+    <div class="l"><span>12 — Step 4~7 · 보정 + LGB 변형 풀</span></div>
+    <div class="r"><div class="accent-tag">Section 05 · 3 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Step 4 — 7</div>
+      <h2 class="h2">보정 + LGB 변형 풀.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1.05fr 1fr; gap:28px; align-items:stretch; flex:1; min-height:0;">
+        <div>
+          <div class="h3" style="margin-bottom:12px;">Step 4 — v999 Layout Anchor Calibration</div>
+          <pre class="code" style="font-size:16px; padding:18px 22px; line-height:1.7;">anchor_layout  = RandomForest(layout_info) → layout y_mean 예측
+ratio          = anchor_layout / pred_layout_mean
+factor         = 1 + 0.1 × (ratio − 1)        ← shrink=0.1
+final_pred     = ensemble_pred × factor</pre>
+
+          <ul class="tight" style="margin-top:14px;">
+            <li><span class="mono" style="color:var(--blue);">0.0 ~ 0.5</span> grid 탐색 → <b>0.1에서 OOF top30 최소</b></li>
+            <li>disjoint layout 평균 <span class="mono">±10~20%</span> 어긋남을 안전 보정</li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="h3" style="margin-bottom:12px;">Step 5 — 7 · LGB 변형 풀</div>
+
+          <div class="card" style="border-top:3px solid var(--blue); margin-bottom:10px;">
+            <div class="num" style="margin-bottom:6px;">Step 5 — Forward feature LGB</div>
+            <div class="body-text" style="font-size:16px;">
+              <span class="mono">v1150 / v1180 / v1200</span> (layout_info 정적 메타 통로)
+            </div>
+          </div>
+
+          <div class="card" style="border-top:3px solid var(--cyan); margin-bottom:10px;">
+            <div class="num" style="margin-bottom:6px;">Step 6 — Diverse LGB (v1230)</div>
+            <div class="body-text" style="font-size:16px;">
+              <span class="mono">huber / deep / low_frac / seed_99</span> — objective·depth·seed 다양화
+            </div>
+          </div>
+
+          <div class="card-dark">
+            <div class="num" style="color:var(--cyan);">Step 7 — 후속 LGB 변형</div>
+            <div class="small" style="margin-top:8px; color:#94a3b8; font-size:15px;">
+              <span class="mono">v1240</span> forward residual /
+              <b style="color:#fff;"><span class="mono">v1260</span> quantile q5·q6·q7 (tail bias)</b><br/>
+              <span class="mono">v1270</span> sqrt·huber·directy / <span class="mono">v1300</span> late train only
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>Step 4 — 7</span></div>
+    <div class="r"><span class="mono">12 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 13 — Step 8 ===== -->
+<section class="slide" data-screen-label="13 Step 8 최종 제출">
+  <div class="head">
+    <div class="l"><span>13 — Step 8 · Greedy Combo Search → 최종 제출</span></div>
+    <div class="r"><div class="accent-tag">Section 05 · 4 / 4</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Step 8</div>
+      <h2 class="h2">후보 풀에서 top30 단조 개선만 채택.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1.25fr 1fr; gap:24px; align-items:stretch; flex:1; min-height:0;">
+        <div class="card" style="border-top:3px solid var(--blue);">
+          <div class="h3" style="margin-bottom:14px;">알고리즘</div>
+          <ol class="tight">
+            <li><b>시작 셋</b> (9 sources):<br/><span class="mono" style="font-size:14px; color:var(--blue);">v381 + v730 + v740 + v770 + v407 + v1150 + v1260_q5/q6/q7</span></li>
+            <li><b>후보 풀</b> (10):<br/><span class="mono" style="font-size:14px; color:var(--muted);">v1180 / v1200 / v1230 변형 4종 / v1240 / v1270 변형 3종 / v1300</span></li>
+            <li>top30 MAE 개선되면 채택, <b>5라운드 진행</b></li>
+            <li>두 stacker 가중 평균:
+              <ul class="tight" style="margin-top:6px;">
+                <li><b>Linear NNLS</b> (보수, simplex 제약)</li>
+                <li><b>LGB Meta</b> (적극, 2500 trees · l1 · early-stop 50)</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+
+        <div class="stack" style="gap:12px;">
+          <div class="card-dark">
+            <div class="num" style="color:var(--cyan);">최종 산출물</div>
+            <div class="mono" style="font-weight:700; font-size:18px; margin-top:8px; color:#e2e8f0;">output/v1320_FINAL_clipped.csv</div>
+            <div style="display:flex; align-items:baseline; gap:12px; margin-top:14px;">
+              <div class="scaps" style="color:#64748b;">Public LB</div>
+              <div style="font-family:'Mono',monospace; font-weight:700; font-size:56px; line-height:1; color:#fff;">9.748<span style="font-size:32px; color:var(--cyan);">79</span></div>
+            </div>
+          </div>
+
+          <pre class="code light" style="font-size:14px; padding:14px 18px; line-height:1.6;">stacker = w · NNLS  +  (1 − w) · LGB_Meta
+      w ∈ {0.3, 0.4, 0.5, 0.6, 0.7, 0.8}
+ argmin top30 MAE → best blend</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>Step 8</span></div>
+    <div class="r"><span class="mono">13 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 14 — 정직한 검증 + LB 진보 ===== -->
+<section class="slide" data-screen-label="14 정직한 검증 + LB 단조 진보">
+  <div class="head">
+    <div class="l"><span>14 — 정직한 검증 + LB 단조 진보</span></div>
+    <div class="r"><div class="accent-tag">Section 06</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Honest Validation</div>
+      <h2 class="h2">정직한 검증 + LB 단조 진보.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1fr 1.2fr; gap:28px; align-items:stretch; flex:1; min-height:0;">
+        <div>
+          <div class="h3" style="margin-bottom:12px;">3중 안전망 (전 단계 공통)</div>
+          <ol class="tight">
+            <li><b>GroupKFold(n_splits=5, group=layout_id)</b><br/><span style="font-size:15px; color:var(--muted);">overlap leakage 차단</span></li>
+            <li><b>top30% 난이도 metric</b><br/><span style="font-size:15px; color:var(--muted);">adversarial p_test_score로 test와 유사한 30%만 평가</span></li>
+            <li><b>2-level CV stack</b><br/><span style="font-size:15px; color:var(--muted);">fold마다 base weight 따로 최적화</span></li>
+          </ol>
+
+          <div class="hibox" style="margin-top:16px; font-size:17px;">
+            <span style="color:var(--cyan); font-family:'Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; margin-right:8px;">LB 보정 (실측)</span><br/>
+            <span class="mono" style="font-weight:700; color:var(--cyan);">top30 OOF → LB ratio ≈ 1.10</span><br/>
+            <span class="mono" style="font-weight:700; color:#94a3b8;">est_LB = top30 + 0.096</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="h3" style="margin-bottom:10px;">LB 단조 진보 (70+ 시도 / 갱신 17회 / 누적 −0.75)</div>
+          <pre class="code light lb-chart" style="padding:16px 18px; font-size:12.5px; line-height:1.5;"> 10.50 ┤● v1_xgb (log1p 버그 수정)
+ 10.40 ┤
+ 10.30 ┤
+ 10.20 ┤  ● V1+LSTM1 50/50  ← Tree+시퀀스 blend (−0.31)
+ 10.10 ┤
+ 10.00 ┤    ● v15_full_blend ← full blend (−0.14)
+  9.95 ┤      ● v17_clip60_w28 — 첫 sub-10
+  9.93 ┤        ● v68b — 5-base simplex best
+  9.88 ┤          ● v145 — Transformer inject
+  9.87 ┤            ● v200 — 21 base + 7 stack
+  9.85 ┤              ● v202 — disjoint blend
+  9.78 ┤                ● v314 — Tweedie+Conformer
+  9.77 ┤                  ● v463 — LGB stacker
+  9.748┤                    ● v1320 (FINAL) ← greedy+anchor
+       └──────────────────────────────────────
+        4/16  4/19  4/23  4/26  4/29  5/01  5/04</pre>
+
+          <div class="card" style="margin-top:12px; border-left:3px solid var(--blue); padding:14px 18px;">
+            <div class="num" style="margin-bottom:6px;">핵심 분기점 4개 (각 −0.05 이상)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 16px; font-size:15px; color:var(--ink-2);">
+              <span>Tree→시퀀스 blend: <b class="mono" style="color:var(--blue);">−0.31</b></span>
+              <span>clip + regime: <b class="mono" style="color:var(--blue);">−0.07</b></span>
+              <span>LB-safe blend: <b class="mono" style="color:var(--blue);">−0.05</b></span>
+              <span>메타+그리디+anchor: <b class="mono" style="color:var(--blue);">−0.10</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>정직한 검증 + LB 진보</span></div>
+    <div class="r"><span class="mono">14 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 15 — Ablation ===== -->
+<section class="slide" data-screen-label="15 Step 단계별 기여도">
+  <div class="head">
+    <div class="l"><span>15 — Step 단계별 기여도 (Ablation)</span></div>
+    <div class="r"><div class="accent-tag">Section 07</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="between">
+        <div>
+          <div class="eyebrow">Ablation</div>
+          <h2 class="h2">각 Step이 LB에 얼마만큼 기여하는가.</h2>
+        </div>
+        <div style="font-size:15px; color:var(--muted); font-style:italic;">누적 적용 기준 · top30 OOF 실측 · est_LB ratio 1.10 보정</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content stack" style="gap:16px;">
+        <table class="t" style="font-size:16px;">
+          <thead>
+            <tr>
+              <th>단계</th><th>구성</th>
+              <th style="width:110px;">top30 OOF</th>
+              <th style="width:100px;">est_LB</th>
+              <th style="width:72px;">Δ</th>
+              <th>핵심 기여</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><b>베이스라인</b></td><td>단일 LGB (log1p)</td><td class="mono">~9.6</td><td class="mono">10.50</td><td>—</td><td>출발점</td></tr>
+            <tr><td><b>+ Step 1·2</b></td><td>6 base 시퀀스 NNLS (<span class="mono">v381</span>)</td><td class="mono">~7.7</td><td class="mono">9.93</td><td class="mono" style="color:var(--teal); font-weight:700;">−0.57</td><td><b>다양성</b> — Conformer+Tweedie+AR</td></tr>
+            <tr><td><b>+ Step 3</b></td><td>메타 보강 (<span class="mono">v730/v740/v770/v407</span>)</td><td class="mono">8.45</td><td class="mono">9.87</td><td class="mono" style="color:var(--teal);">−0.06</td><td>stack saturation (OOF 8.45) 도달</td></tr>
+            <tr><td><b>+ Step 4</b></td><td>Layout anchor (<span class="mono">shrink=0.1</span>)</td><td class="mono">~8.42</td><td class="mono">9.85</td><td class="mono" style="color:var(--teal);">−0.02</td><td>disjoint layout 평균 보정</td></tr>
+            <tr><td><b>+ Step 5~7</b></td><td>Forward + Diverse + Quantile LGB</td><td class="mono">~8.40</td><td class="mono">9.78</td><td class="mono" style="color:var(--teal);">−0.07</td><td>tail bias 통로 (q5/q6/q7)</td></tr>
+            <tr style="background:var(--navy); color:#fff;">
+              <td><b style="color:#fff;">+ Step 8</b></td>
+              <td><b style="color:#fff;">v1320 Greedy Combo Search (FINAL)</b></td>
+              <td class="mono" style="color:var(--cyan);">9.6534</td>
+              <td class="mono" style="color:var(--cyan); font-weight:700;">9.749</td>
+              <td class="mono" style="color:#34d399; font-weight:700;">−0.03</td>
+              <td style="color:#94a3b8;">top30 단조 개선만 채택</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="font-size:14px; color:var(--muted); font-style:italic; padding-left:4px;">
+          ※ Step 8의 top30 OOF 9.6534는 그리디 후보 셋 평가 metric. 이전 단계 8.4x는 전체 OOF MAE (metric 정의 다름).
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:18px;">
+          <div class="card" style="border-top:3px solid var(--blue);">
+            <div class="num" style="margin-bottom:8px;">관찰</div>
+            <ul class="tight" style="font-size:16px;">
+              <li><b>Step 1·2 "다양성 확보"가 단일 단계 최대 기여</b> <span class="mono" style="color:var(--teal);">−0.57</span></li>
+              <li>Step 3 이후 단계당 <span class="mono">−0.02 ~ −0.07</span>로 수확 체감</li>
+              <li><b>Step 8 그리디 + Step 4 anchor = 마지막 −0.10</b></li>
+              <li>Step 3 OOF 8.45는 환경 <b>수학적 saturation</b></li>
+            </ul>
+          </div>
+
+          <div class="card-dark" style="display:flex; align-items:center;">
+            <div>
+              <div class="num" style="color:var(--cyan); margin-bottom:8px;">한 줄 요약</div>
+              <div style="font-family:'Jakarta',sans-serif; font-weight:800; font-size:20px; line-height:1.5; color:#fff;">
+                "다양성 확보가 절반,<br/>정직한 조합 + 외삽 보정이<br/>나머지 절반"
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>Ablation</span></div>
+    <div class="r"><span class="mono">15 / 16</span></div>
+  </div>
+</section>
+
+<!-- ===== SLIDE 16 — 결과 & 재현 환경 ===== -->
+<section class="slide" data-screen-label="16 결과 & 재현 환경">
+  <div class="head">
+    <div class="l"><span>16 — 결과 &amp; 재현 환경</span></div>
+    <div class="r"><div class="accent-tag">Final</div></div>
+  </div>
+  <div class="body">
+    <div class="titleblock">
+      <div class="eyebrow">Final · Result &amp; Repro</div>
+      <h2 class="h2">결과 &amp; 재현 환경.</h2>
+    </div>
+    <div class="divider"></div>
+    <div class="main">
+      <div class="content" style="display:grid; grid-template-columns: 1fr 1.15fr; gap:32px; align-items:stretch; flex:1; min-height:0;">
+        <div class="stack" style="gap:14px;">
+          <div>
+            <div class="h3" style="margin-bottom:12px;">최종 결과</div>
+            <table class="t">
+              <thead><tr><th>항목</th><th>값</th></tr></thead>
+              <tbody>
+                <tr><td>Public LB</td><td class="mono"><b style="font-size:18px; color:var(--blue);">9.74879 (11위)</b></td></tr>
+                <tr><td>top30 OOF</td><td class="mono">9.6534</td></tr>
+                <tr><td>est_LB (CV)</td><td class="mono">≈ 9.7493</td></tr>
+                <tr><td>누적 LB 갱신</td><td class="mono">16회 (10.50 → 9.75)</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card-dark">
+            <div class="num" style="color:var(--cyan); margin-bottom:8px;">한 줄 마무리</div>
+            <div style="font-family:'Jakarta',sans-serif; font-weight:700; font-size:18px; line-height:1.6; color:#e2e8f0;">
+              <b style="color:#fff;">다양성 확보 → 메타 보강 →<br/>그리디 조합 → 레이아웃 보정</b>,<br/>
+              단일 파이프라인이 LB <span style="color:var(--cyan);">9.748</span>을 재현한다.
+            </div>
+          </div>
+        </div>
+
+        <div class="stack" style="gap:12px;">
+          <div>
+            <div class="h3" style="margin-bottom:8px;">재현 환경 (<span class="mono">pipeline3.py</span> 헤더)</div>
+            <pre class="code" style="padding:16px 20px; font-size:14px; line-height:1.6;">OS:        macOS 14+ (Darwin arm64) / Linux x86_64
+Python:    3.12.12
+numpy 1.26.4 · pandas 2.3.3 · scipy 1.16.3
+torch 2.10.0 · lightgbm 4.6.0 · xgboost 3.2.0
+catboost 1.2.10 · sklearn 1.7.2
+accel:     Apple Silicon MPS / CUDA / CPU 자동 감지</pre>
+          </div>
+
+          <div>
+            <div class="h3" style="margin-bottom:8px;">실행</div>
+            <pre class="code light" style="padding:12px 16px; font-size:14px; line-height:1.6;">python3 pipeline3.py
+# 또는
+conda run -n &lt;env&gt; python3 pipeline3.py</pre>
+          </div>
+
+          <div>
+            <div class="h3" style="margin-bottom:8px;">경로 &amp; 결정성</div>
+            <ul class="tight" style="font-size:16px;">
+              <li>입력: <span class="mono">data/{train,test,layout_info,sample_submission}.csv</span></li>
+              <li>출력: <span class="mono">output/v1320_FINAL_clipped.csv</span></li>
+              <li>LGB/XGB/CB <span class="mono">random_state=42</span>, PyTorch <span class="mono">seeds=[42,1234,7,99,2025]</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="l"><span>창동아레나 · 김희태 · 신성훈 · 안태현 · 지태현 · DACON 2026</span></div>
+    <div class="r"><span class="mono">16 / 16</span></div>
+  </div>
+</section>
+
+</deck-stage>
+
+<script src="deck-stage.js"></script>
+</body>
+</html>

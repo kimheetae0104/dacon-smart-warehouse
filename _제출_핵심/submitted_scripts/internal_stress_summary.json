@@ -1,0 +1,16 @@
+{
+  "method": "internal scenario-level adversarial top500",
+  "auc_mean": 1.0,
+  "auc_per_fold": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "n_features": 416,
+  "stress_scenarios": 500,
+  "score_min_top500": 7.675798769923858e-07,
+  "score_max": 0.014873085543513298,
+  "elapsed_min": 0.5892186721165975
+}
